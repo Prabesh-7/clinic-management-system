@@ -90,4 +90,9 @@ async def require_clinic_owner(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Dental owner access required",
         )
+    if clinic.status != ClinicStatus.ACTIVE:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Clinic must be approved and active before it can be managed",
+        )
     return clinic
