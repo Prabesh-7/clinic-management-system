@@ -3,12 +3,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api/client";
-import { getCurrentUser, type CurrentUser } from "@/lib/api/auth";
 import {
-  getMyClinic,
-  listClinics,
-  type Clinic,
-} from "@/lib/api/clinics";
+  listAdminClinics,
+  type AdminClinic,
+} from "@/lib/api/admin";
+import { getCurrentUser, type CurrentUser } from "@/lib/api/auth";
+import { getMyClinic, type Clinic } from "@/lib/api/clinics";
+import AdminClinicManagement from "./admin-clinic-management";
 
 type IconName =
   | "grid"
@@ -179,7 +180,7 @@ function ClinicStatusBadge({ status }: { status: Clinic["status"] }) {
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<CurrentUser | null>(null);
-  const [clinics, setClinics] = useState<Clinic[] | null>(null);
+  const [clinics, setClinics] = useState<(Clinic | AdminClinic)[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -211,7 +212,7 @@ export default function DashboardPage() {
       try {
         const clinicData =
           currentUser.role === "admin"
-            ? await listClinics()
+            ? await listAdminClinics()
             : [await getMyClinic()];
         if (!cancelled) {
           setClinics(clinicData);
@@ -252,6 +253,9 @@ export default function DashboardPage() {
     0;
   const suspendedClinics =
     clinics?.filter((clinic) => clinic.status === "suspended").length ?? 0;
+  const adminClinics = clinics?.filter(
+    (item): item is AdminClinic => "payment_status" in item,
+  );
   const clinic = clinics?.[0];
 
   return (
@@ -471,47 +475,13 @@ export default function DashboardPage() {
                   </p>
                 </div>
               ) : isAdmin ? (
-                clinics?.length ? (
-                  <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-200/40">
-                    <div className="overflow-x-auto">
-                      <table className="w-full min-w-[680px] text-left">
-                        <thead className="border-b border-slate-100 bg-slate-50/80">
-                          <tr className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                            <th className="px-5 py-3.5">Clinic</th>
-                            <th className="px-5 py-3.5">Status</th>
-                            <th className="px-5 py-3.5">Timezone</th>
-                            <th className="px-5 py-3.5">Currency</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {clinics.map((item) => (
-                            <tr
-                              className="transition hover:bg-slate-50/70"
-                              key={item.id}
-                            >
-                              <td className="px-5 py-4">
-                                <p className="font-medium text-slate-900">
-                                  {item.name}
-                                </p>
-                                <p className="mt-1 text-xs text-slate-500">
-                                  {item.slug}
-                                </p>
-                              </td>
-                              <td className="px-5 py-4">
-                                <ClinicStatusBadge status={item.status} />
-                              </td>
-                              <td className="px-5 py-4 text-sm text-slate-600">
-                                {item.timezone}
-                              </td>
-                              <td className="px-5 py-4 text-sm text-slate-600">
-                                {item.currency}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
+                adminClinics?.length ? (
+                  <AdminClinicManagement
+                    clinics={adminClinics}
+                    onClinicsChange={(updatedClinics) =>
+                      setClinics(updatedClinics)
+                    }
+                  />
                 ) : (
                   <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
                     <span className="mx-auto flex size-11 items-center justify-center rounded-full bg-blue-50 text-blue-700">
