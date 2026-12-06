@@ -1,6 +1,9 @@
 from app.models.clinic import (
     Clinic,
     ClinicLocation,
+    ClinicPayment,
+    ClinicPaymentMethod,
+    ClinicStatusHistory,
     ClinicWorkingHour,
     ClinicStatus,
 )
@@ -12,6 +15,9 @@ __all__ = [
     "UserStatus",
     "Clinic",
     "ClinicLocation",
+    "ClinicPayment",
+    "ClinicPaymentMethod",
+    "ClinicStatusHistory",
     "ClinicWorkingHour",
     "ClinicStatus",
 ]

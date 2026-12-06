@@ -1,8 +1,9 @@
 import uuid
-from datetime import datetime, time
+from datetime import date, datetime, time
+from decimal import Decimal
 from enum import Enum
 
-from sqlalchemy import Boolean, DateTime, Enum as SqlEnum, ForeignKey, Integer, Numeric, String, Text, Time, func
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, Enum as SqlEnum, ForeignKey, Integer, Numeric, String, Text, Time, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -15,6 +16,14 @@ class ClinicStatus(str, Enum):
     ACTIVE = "active"
     SUSPENDED = "suspended"
     CLOSED = "closed"
+
+
+class ClinicPaymentMethod(str, Enum):
+    CASH = "cash"
+    BANK_TRANSFER = "bank_transfer"
+    CARD = "card"
+    MOBILE_WALLET = "mobile_wallet"
+    OTHER = "other"
 
 
 class Clinic(Base):
@@ -41,8 +50,114 @@ class Clinic(Base):
         default=ClinicStatus.DRAFT,
         nullable=False,
     )
+    approved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    approved_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="NO ACTION"),
+        nullable=True,
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class ClinicPayment(Base):
+    __tablename__ = "clinic_payments"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_clinic_payment_amount_positive"),
+        CheckConstraint(
+            "duration_months > 0",
+            name="ck_clinic_payment_duration_positive",
+        ),
+        CheckConstraint(
+            "coverage_ends_on >= coverage_starts_on",
+            name="ck_clinic_payment_coverage_dates",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+    clinic_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("clinics.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    duration_months: Mapped[int] = mapped_column(Integer, nullable=False)
+    paid_on: Mapped[date] = mapped_column(Date, nullable=False)
+    coverage_starts_on: Mapped[date] = mapped_column(Date, nullable=False)
+    coverage_ends_on: Mapped[date] = mapped_column(Date, nullable=False)
+    payment_method: Mapped[ClinicPaymentMethod] = mapped_column(
+        SqlEnum(
+            ClinicPaymentMethod,
+            name="clinic_payment_method",
+            validate_strings=True,
+            values_callable=lambda enum: [member.value for member in enum],
+        ),
+        nullable=False,
+    )
+    recorded_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="NO ACTION"),
+        nullable=False,
+    )
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+
+class ClinicStatusHistory(Base):
+    __tablename__ = "clinic_status_history"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+    clinic_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("clinics.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    previous_status: Mapped[ClinicStatus | None] = mapped_column(
+        SqlEnum(
+            ClinicStatus,
+            name="clinic_status",
+            validate_strings=True,
+            values_callable=lambda enum: [member.value for member in enum],
+        ),
+        nullable=True,
+    )
+    new_status: Mapped[ClinicStatus] = mapped_column(
+        SqlEnum(
+            ClinicStatus,
+            name="clinic_status",
+            validate_strings=True,
+            values_callable=lambda enum: [member.value for member in enum],
+        ),
+        nullable=False,
+    )
+    changed_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="NO ACTION"),
+        nullable=False,
+    )
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    changed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
 
 
 class ClinicLocation(Base):

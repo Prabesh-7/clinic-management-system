@@ -1,4 +1,6 @@
-from datetime import time
+from datetime import date, datetime, time
+from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -12,7 +14,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.models.clinic import ClinicStatus
+from app.models.clinic import ClinicPaymentMethod, ClinicStatus
 
 
 class ClinicCreate(BaseModel):
@@ -70,6 +72,67 @@ class ClinicResponse(BaseModel):
     timezone: str
     currency: str
     status: ClinicStatus
+
+
+class ClinicPaymentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    clinic_id: UUID
+    amount: Decimal
+    currency: str
+    duration_months: int
+    paid_on: date
+    coverage_starts_on: date
+    coverage_ends_on: date
+    payment_method: ClinicPaymentMethod
+    recorded_by_user_id: UUID
+    recorded_by_name: str | None = None
+    recorded_at: datetime
+
+
+class AdminClinicResponse(ClinicResponse):
+    approved_at: datetime | None = None
+    approved_by_user_id: UUID | None = None
+    paid_through: date | None = None
+    payment_status: Literal["never_paid", "current", "expired"]
+    last_payment: ClinicPaymentResponse | None = None
+
+
+class ClinicPaymentCreate(BaseModel):
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    duration_months: int = Field(ge=1)
+    paid_on: date
+    payment_method: ClinicPaymentMethod
+
+
+class ClinicStatusUpdate(BaseModel):
+    status: ClinicStatus
+    note: str | None = Field(default=None, max_length=500)
+
+    @field_validator("status")
+    @classmethod
+    def validate_admin_status(cls, value: ClinicStatus) -> ClinicStatus:
+        if value not in {
+            ClinicStatus.ACTIVE,
+            ClinicStatus.SUSPENDED,
+            ClinicStatus.CLOSED,
+        }:
+            raise ValueError("Choose active, suspended, or closed")
+        return value
+
+
+class ClinicStatusHistoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    clinic_id: UUID
+    previous_status: ClinicStatus | None
+    new_status: ClinicStatus
+    changed_by_user_id: UUID
+    changed_by_name: str | None = None
+    note: str | None
+    changed_at: datetime
 
 
 class ClinicProfileUpdate(BaseModel):

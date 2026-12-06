@@ -5,10 +5,15 @@ from app.schemas.auth import (
 )
 from app.schemas.user import UserCreate, UserResponse
 from app.schemas.clinic import (
+    AdminClinicResponse,
     ClinicCreate,
     ClinicLocationCreate,
+    ClinicPaymentCreate,
+    ClinicPaymentResponse,
     ClinicProfileUpdate,
     ClinicResponse,
+    ClinicStatusHistoryResponse,
+    ClinicStatusUpdate,
     WorkingHourCreate,
 )
 
@@ -18,9 +23,14 @@ __all__ = [
     "UserCreate",
     "UserResponse",
     "ChangePasswordRequest",
+    "AdminClinicResponse",
     "ClinicCreate",
     "ClinicLocationCreate",
+    "ClinicPaymentCreate",
+    "ClinicPaymentResponse",
     "ClinicProfileUpdate",
     "ClinicResponse",
+    "ClinicStatusHistoryResponse",
+    "ClinicStatusUpdate",
     "WorkingHourCreate",
 ]
