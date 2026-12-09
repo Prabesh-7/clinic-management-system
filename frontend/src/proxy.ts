@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 
-const PUBLIC_PATHS = ["/", "/login", "/register"];
+const PUBLIC_PATHS = ["/", "/login", "/create-clinic"];
 
 export function proxy(request: NextRequest) {
 	const { pathname } = request.nextUrl;
